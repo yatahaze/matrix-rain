@@ -1,0 +1,7 @@
+{
+  "name": "matrix-rain",
+  "version": "0.1.0",
+  "description": "Matrix digital rain behind the conversation, falling while Claude thinks and fading out when it is done.",
+  "types": "./types/index.d.ts",
+  "license": "MIT"
+}

@@ -1,0 +1,4 @@
+# Written by Claude Code each time it loads the mod, and tied to the build that
+# wrote it. Nothing here belongs in the repository.
+.claude-plugin/types/
+tsconfig.json
