@@ -14,17 +14,20 @@ const W = 1600
 const H = 900
 const ROW = 30
 const ROWS = Math.ceil(H / ROW)
-const COLS = 48 // tight enough to read as a grid rather than scattered columns
+const COLS = 32 // tight enough to read as a grid rather than scattered columns
 const SHAPES = 10
 const FACES = 3 // character sets per shape, cross-faded
 const PHASES = 6 // so columns do not all mutate on the same beat
 const BANDS = 6
 const DROPS = 2
-const MIN_TAIL = 6
-const MAX_TAIL = 13
+const MIN_TAIL = 4
+const MAX_TAIL = 9
 const GAP = 0.07
 const FADES = [0.55, 0.66, 0.76, 0.85, 0.93, 1]
 const SWAP = 0.55 // seconds for a column to cycle through its faces
+// The fall-in is capped well under the slow columns' own pace, or the screen
+// takes a dozen seconds to fill and a short turn never gets to look like rain.
+const LEAD = 2.2
 
 // Half-width katakana, digits and marks. No  &  <  >  "  so the markup stays plain.
 const GLYPHS = 'ﾊﾋﾌﾍﾎｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾏﾐﾑﾓﾔﾕﾗﾘﾙﾚﾜﾝ0123456789:=*+-.|'
@@ -93,11 +96,10 @@ const DEFS = SHAPES_MADE.map((drops, m) =>
 // rain are the same rain.
 const PLAN = Array.from({ length: COLS }, (unused, c) => ({
   x: (((c + 0.5) * W) / COLS).toFixed(1),
-  dim: (0.85 + 0.15 * Math.abs((c + 0.5) / COLS - 0.5) * 2).toFixed(2),
   which: Math.floor(roll() * SHAPES),
   phase: Math.floor(roll() * PHASES),
   pace: Math.floor(roll() * 6),
-  stagger: roll() * 1.7,
+  stagger: roll() * 0.7,
   seen: -roll() * 18,
 }))
 
@@ -113,14 +115,14 @@ function columns(arriving) {
         `<use class="${cls}" href="#m${col.which}f${f}" y="${-H}"/>` +
         `<use class="${cls}" href="#m${col.which}f${f}"/>`
     }
-    const fall = PACES[col.pace]
+    const lead = Math.min(PACES[col.pace], LEAD)
     const run = arriving
-      ? `class="c v${col.pace}" style="animation-delay:${col.stagger.toFixed(2)}s,${(col.stagger + fall).toFixed(2)}s"`
+      ? `class="c v${col.pace}" style="animation-delay:${col.stagger.toFixed(2)}s,${(col.stagger + lead).toFixed(2)}s"`
       : `class="c s v${col.pace}" style="animation-delay:${col.seen.toFixed(2)}s"`
 
     // scale(-1,1) mirrors the glyphs, as the film's do.
     return (
-      `<g transform="translate(${col.x},0) scale(-1,1)" opacity="${col.dim}">` +
+      `<g transform="translate(${col.x},0) scale(-1,1)">` +
       `<g ${run}>${stack}</g></g>`
     )
   }).join('')
@@ -129,9 +131,24 @@ function columns(arriving) {
 const PACES = [4, 5, 6, 7.5, 9, 11]
 
 function style() {
-  const paces = PACES.map(
-    (seconds, i) => `.v${i}{animation-duration:${seconds}s,${seconds}s}`,
-  ).join('')
+  const paces = PACES.map((seconds, i) => {
+    const lead = Math.min(seconds, LEAD)
+    // The lead-in covers a screen height far quicker than the column's own
+    // pace does, so it has to shed that speed by the handoff or the drop
+    // visibly lurches. Easing to a dead stop would be just as wrong: the
+    // curve has to end at the loop's velocity, which is lead/pace of the
+    // lead-in's average. For a cubic-bezier that final slope is
+    // (1 - y2) / (1 - x2), so x2 is pinned at 0.8 and y2 solves for it.
+    const ease = `cubic-bezier(0,0.42,0.8,${(1 - 0.2 * (lead / seconds)).toFixed(3)})`
+
+    // Two names on .c, so two of everything; .s runs fall alone and needs the
+    // pace and a straight line in the first slot, not the lead-in's.
+    return (
+      `.v${i}{animation-duration:${lead}s,${seconds}s;` +
+      `animation-timing-function:${ease},linear}` +
+      `.s.v${i}{animation-duration:${seconds}s;animation-timing-function:linear}`
+    )
+  }).join('')
   const slots = []
 
   for (let p = 0; p < PHASES; p++) {
@@ -147,8 +164,7 @@ function style() {
     '.r{opacity:1;--g:#00ff6a;--hd:#eaffef;fill:var(--g)}' +
     // Parked above the top until its turn comes, so the screen starts empty.
     '.c{transform:translateY(-900px);animation-name:intro,fall;' +
-    'animation-timing-function:linear;animation-iteration-count:1,infinite;' +
-    'animation-fill-mode:forwards,none}' +
+    'animation-iteration-count:1,infinite;animation-fill-mode:forwards,none}' +
     '.s{transform:translateY(0);animation-name:fall;animation-iteration-count:infinite}' +
     paces +
     `@keyframes intro{from{transform:translateY(${-H}px)}to{transform:translateY(0)}}` +
