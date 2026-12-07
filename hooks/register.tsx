@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeSetArgs, Timer } from 'claude-code'
 
 import { RAIN_ALT, RAIN_IN, RAIN_OUT } from './scene.js'
+import { terminalRain } from './terminal'
 import type { RainLevel, RainMode } from '../types'
 
 const PLUGIN = 'matrix-rain'
@@ -43,6 +44,8 @@ async function fade($: EngineInterface): Promise<void> {
 }
 
 export const register: Register = on => {
+  terminalRain(on)
+
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'matrix',
